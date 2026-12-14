@@ -73,6 +73,17 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool, late_l
         dump_process_info("after load_module");
     }
 
+    // 4b. Load the SUSFS guard LKM right after KernelSU.  Doing it here (as
+    // root, before the context changes) keeps the late-load chain one-shot:
+    // no extra `ksud susfs load` step from the host is needed.
+    if let Ok(kmi) = crate::boot_patch::get_current_kmi() {
+        if let Err(e) = crate::susfsd::load(Some(&kmi)) {
+            warn!("susfs guard LKM load failed: {e:#}");
+        }
+    } else {
+        warn!("susfs guard LKM: cannot detect current KMI");
+    }
+
     // We need to reset stdin/stdout/stderr; otherwise, sending file descriptors via cmd transactions
     // will be blocked by SELinux because its fsec->sid is still u:r:su:s0 instead of u:r:ksu:s0.
     utils::reset_std()?;
@@ -155,7 +166,7 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool, late_l
         .args([
             "start",
             "-n",
-            &format!("{package_name}/com.rifsxd.ksunext.ui.MainActivity"),
+            &format!("{package_name}/qgocah.klayxz.oiujyt.ui.MainActivity"),
         ])
         .status();
 
