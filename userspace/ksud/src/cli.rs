@@ -53,7 +53,7 @@ enum Commands {
         kmi: Option<String>,
 
         /// manager package name
-        #[arg(long, default_value_t = String::from("qgocah.klayxz.oiujyt"))]
+        #[arg(long, default_value_t = String::from("gksglg.xqqehj.rfznpe"))]
         package_name: String,
 
         /// Run module stages during late-load
@@ -81,7 +81,7 @@ enum Commands {
 
     /// Uninstall KernelSU Next modules and itself(LKM Only)
     Uninstall {
-        #[arg(long, default_value_t = String::from("qgocah.klayxz.oiujyt"))]
+        #[arg(long, default_value_t = String::from("gksglg.xqqehj.rfznpe"))]
         package_name: String,
     },
 
@@ -185,7 +185,7 @@ enum Debug {
     /// Set the manager app, kernel CONFIG_KSU_DEBUG should be enabled.
     SetManager {
         /// manager package name
-        #[arg(default_value_t = String::from("qgocah.klayxz.oiujyt"))]
+        #[arg(default_value_t = String::from("gksglg.xqqehj.rfznpe"))]
         apk: String,
     },
 

@@ -166,7 +166,7 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool, late_l
         .args([
             "start",
             "-n",
-            &format!("{package_name}/qgocah.klayxz.oiujyt.ui.MainActivity"),
+            &format!("{package_name}/gksglg.xqqehj.rfznpe.ui.MainActivity"),
         ])
         .status();
 
