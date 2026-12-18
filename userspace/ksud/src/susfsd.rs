@@ -166,6 +166,47 @@ pub fn load_if_autoload_enabled() -> Result<()> {
     Ok(())
 }
 
+/// Mirrors `ksu_samsung_device_detected()` in the kernel module: the root
+/// device-tree node's `compatible` property lists NUL-separated strings such
+/// as `samsung,exynos...`.
+fn is_samsung_device() -> bool {
+    const PATHS: [&str; 2] = [
+        "/proc/device-tree/compatible",
+        "/sys/firmware/devicetree/base/compatible",
+    ];
+
+    let mut devicetree_readable = false;
+    for path in PATHS {
+        let Ok(data) = std::fs::read(path) else {
+            continue;
+        };
+        devicetree_readable = true;
+        if data
+            .split(|&b| b == 0)
+            .any(|entry| entry.starts_with(b"samsung,"))
+        {
+            return true;
+        }
+    }
+    if devicetree_readable {
+        return false;
+    }
+
+    // Fallback if the process domain cannot read the devicetree files.
+    ["ro.product.manufacturer", "ro.product.brand", "ro.build.fingerprint"]
+        .iter()
+        .any(|key| {
+            std::process::Command::new("getprop")
+                .arg(key)
+                .output()
+                .is_ok_and(|out| {
+                    String::from_utf8_lossy(&out.stdout)
+                        .to_ascii_lowercase()
+                        .contains("samsung")
+                })
+        })
+}
+
 pub fn load(kmi: Option<&str>) -> Result<()> {
     anyhow::ensure!(
         cfg!(target_arch = "aarch64"),
@@ -176,6 +217,19 @@ pub fn load(kmi: Option<&str>) -> Result<()> {
         info!("SUSFS {version} is already available; skipping guard LKM load");
         println!("SUSFS {version} is already loaded");
         return Ok(());
+    }
+
+    // The guard's LSM hooks write security_hook_heads/selinux_hooks in
+    // .rodata via fixmap.  Samsung RKP/KDP marks the whole rodata range
+    // read-only at EL2 and rejects those writes, which resets the device.
+    // KernelSU's own Samsung build disables its fixmap patcher and uses
+    // kprobes instead; the guard has no such fallback yet, so never load it
+    // here.  KernelSU itself keeps working without it.
+    if is_samsung_device() {
+        anyhow::bail!(
+            "SUSFS guard LKM skipped on Samsung EL2: RKP/KDP rejects its fixmap \
+             writes to protected rodata (security_hook_heads/selinux_hooks)"
+        );
     }
 
     let kmi = match kmi {

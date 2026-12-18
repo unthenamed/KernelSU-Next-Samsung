@@ -12,6 +12,8 @@
 #include "symbol_resolver.h"
 #include <linux/cpumask.h>
 #include <linux/gfp.h>
+#include <linux/of.h>
+#include <linux/string.h>
 #include <linux/uaccess.h>
 #include <linux/stop_machine.h>
 #include <asm/cacheflush.h>
@@ -177,6 +179,44 @@ static int ksu_patch_text_cb(void *arg)
     return ret;
 }
 
+/* Samsung RKP/KDP marks the kernel rodata range read-only at EL2 and rejects
+ * fixmap stores from this path; the main kernelsu.ko disables its patcher on
+ * the same devices with CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT and falls back to
+ * kprobes.  The guard has no kprobe fallback for its LSM layers, so refuse
+ * patching up front (clean module-load failure) instead of resetting the
+ * device.  Same root-node compatible walk as ksu_samsung_device_detected(). */
+static bool susfs_samsung_device_detected(void)
+{
+#ifdef CONFIG_OF
+    struct device_node *root;
+    const char *compatible;
+    int length;
+    bool samsung_device = false;
+
+    root = of_find_node_by_path("/");
+    if (!root)
+        return false;
+    compatible = of_get_property(root, "compatible", &length);
+    while (compatible && length > 0) {
+        size_t entry_length = strnlen(compatible, length);
+
+        if (entry_length >= sizeof("samsung,") - 1 &&
+            !strncmp(compatible, "samsung,", sizeof("samsung,") - 1)) {
+            samsung_device = true;
+            break;
+        }
+        if (entry_length >= length)
+            break;
+        length -= entry_length + 1;
+        compatible += entry_length + 1;
+    }
+    of_node_put(root);
+    return samsung_device;
+#else
+    return false;
+#endif
+}
+
 int ksu_patch_text(void *dst, void *src, size_t len, int flags)
 {
     struct patch_text_info info = {
@@ -186,6 +226,12 @@ int ksu_patch_text(void *dst, void *src, size_t len, int flags)
         .cpu_count = ATOMIC_INIT(0),
         .flags = flags,
     };
+
+    if (susfs_samsung_device_detected()) {
+        pr_warn("patch_memory: live patching disabled on Samsung EL2: dst=0x%lx len=%zu flags=0x%x\n",
+                (unsigned long)dst, len, flags);
+        return -EOPNOTSUPP;
+    }
     return stop_machine(ksu_patch_text_cb, &info, cpu_online_mask);
 }
 
