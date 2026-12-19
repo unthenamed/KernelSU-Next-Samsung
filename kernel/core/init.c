@@ -22,6 +22,7 @@
 #include "selinux/selinux.h"
 #include "hook/syscall_hook.h"
 #include "feature/adb_root.h"
+#include "feature/hide_traces.h"
 #include "feature/selinux_hide.h"
 #include "feature/module_blacklist.h"
 #include "feature/shell_su_adb_only.h"
@@ -182,6 +183,7 @@ int __init kernelsu_init(void)
 
 	ksu_supercalls_init();
 	ksu_app_profile_init();
+	ksu_hide_traces_init();
 
 	if (ksu_late_loaded) {
 		pr_info("late load mode, skipping kprobe hooks\n");
@@ -239,6 +241,7 @@ int __init kernelsu_init(void)
 void __exit kernelsu_exit(void)
 {
 	// Phase 1: Stop all hooks first to prevent new callbacks
+	ksu_hide_traces_exit();
 	ksu_syscall_hook_manager_exit();
 
 	ksu_supercalls_exit();
